@@ -24,6 +24,7 @@
         "view/error": "dist/view/error",
         "public/static/pc_style": "dist/static/pc_style",
         "public/static/user": "dist/static/pc_style",
+        "view/install_style": "dist/view/install_style",
         "view/home_style/default": "dist/view/home_style/default",
         "view/user_style/default": "dist/view/user_style/default"
       },
