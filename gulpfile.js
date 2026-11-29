@@ -1,5 +1,7 @@
 'use strict';
 
+const path = require('path');
+const {PassThrough} = require('node:stream');
 const gulp = require('gulp');
 const {series, parallel, watch} = require('gulp');
 const del = require('del');
@@ -9,12 +11,14 @@ const cleanCSS = require('gulp-clean-css');
 const babel = require('gulp-babel');
 const uglify = require('gulp-uglify');
 const changed = require('gulp-changed');
-const rename = require('gulp-rename');
 const cleanHtml = require('gulp-cleanhtml');
-const path = require('path'); // 确保引入path模块
-// 参数化配置
-const isProduction = process.env.NODE_ENV === 'production';
+
+// 生产构建：NODE_ENV=production 或 gulp --prod（后者跨平台，不必依赖 shell 设置环境变量）
+const isProduction = process.env.NODE_ENV === 'production' || process.argv.includes('--prod');
 const outputDir = isProduction ? './dist' : './dev';
+
+// watch 防抖：批量改动（如整目录覆盖）时合并为一次构建
+const watchDelay = 200;
 
 const paths = {
     static: {
@@ -51,6 +55,11 @@ const paths = {
     }
 };
 
+// 生产环境才挂压缩插件；开发环境用透传代替，避免原来"先 dest 再 dest"的重复写盘
+function minifyOnProd(stream) {
+    return isProduction ? stream : new PassThrough({objectMode: true});
+}
+
 // 清理任务
 function cleanStatic() {
     return del([paths.static.dist], {force: true});
@@ -60,55 +69,63 @@ function cleanTemplate() {
     return del([paths.template.dist], {force: true});
 }
 
-// 静态资源处理任务
+function clean() {
+    return del([paths.static.dist, paths.template.dist], {force: true});
+}
+
+// 样式任务
 function buildLess() {
     return gulp.src(paths.static.src.less)
         .pipe(less({
             paths: [path.join(__dirname, 'less', 'includes')]
         }))
-        .pipe(isProduction ? cleanCSS() : gulp.dest(paths.static.dist))
+        .pipe(minifyOnProd(cleanCSS()))
         .pipe(gulp.dest(paths.static.dist));
 }
 
 function buildSass() {
     return gulp.src(paths.static.src.sass)
         .pipe(sass.sync().on('error', sass.logError))
-        .pipe(isProduction ? cleanCSS() : gulp.dest(paths.static.dist))
+        .pipe(minifyOnProd(cleanCSS()))
         .pipe(gulp.dest(paths.static.dist));
 }
 
 function buildCss() {
     return gulp.src(paths.static.src.css)
-        .pipe(isProduction ? cleanCSS() : gulp.dest(paths.static.dist))
+        .pipe(minifyOnProd(cleanCSS()))
         .pipe(gulp.dest(paths.static.dist));
 }
 
+// 脚本任务
 function buildScripts() {
     return gulp.src(paths.static.src.scripts)
         .pipe(changed(paths.static.dist))
         .pipe(babel())
-        .pipe(isProduction ? uglify({
+        .pipe(minifyOnProd(uglify({
             output: {
                 comments: function (node, comment) {
                     return /@preserve|@license|@cc_on|^\/*!/.test(comment.value);
                 }
             }
-        }) : gulp.dest(paths.static.dist))
+        })))
         .pipe(gulp.dest(paths.static.dist));
 }
 
+// 纯拷贝任务：gulp 5 起 src 默认按 UTF-8 解码，二进制必须显式 encoding:false，
+// 否则图片/字体会被重新编码而损坏（不会报错）
 function buildImages() {
-    return gulp.src(paths.static.src.images)
+    return gulp.src(paths.static.src.images, {encoding: false})
         .pipe(changed(paths.static.dist))
         .pipe(gulp.dest(paths.static.dist));
 }
 
 function buildFiles() {
-    return gulp.src(paths.static.src.files)
+    return gulp.src(paths.static.src.files, {encoding: false})
         .pipe(changed(paths.static.dist))
         .pipe(gulp.dest(paths.static.dist));
 }
 
+// 静态目录内的 html/tpl 压缩
 function buildStaticHtml() {
     return gulp.src(paths.static.src.html)
         .pipe(changed(paths.static.dist))
@@ -116,7 +133,7 @@ function buildStaticHtml() {
         .pipe(gulp.dest(paths.static.dist));
 }
 
-// 模板文件处理任务
+// 视图模板任务
 function buildTemplateHtml() {
     return gulp.src(paths.template.src.html)
         .pipe(changed(paths.template.dist))
@@ -130,57 +147,42 @@ function buildTemplateFile() {
         .pipe(gulp.dest(paths.template.dist));
 }
 
+// 任务组合
+const buildStatic = parallel(buildLess, buildSass, buildCss, buildScripts, buildImages, buildFiles, buildStaticHtml);
+const buildView = parallel(buildTemplateHtml, buildTemplateFile);
+const buildAll = series(clean, parallel(buildStatic, buildView));
+
 // 监听任务
-function watchStatic() {
-    watch(paths.static.watchSrc.less, buildLess);
-    watch(paths.static.watchSrc.sass, buildSass);
-    watch(paths.static.watchSrc.css, buildCss);
-    watch(paths.static.watchSrc.scripts, buildScripts);
-    watch(paths.static.watchSrc.images, buildImages);
-    watch(paths.static.watchSrc.files, buildFiles);
-    watch(paths.static.watchSrc.html, buildStaticHtml);
+function startWatchers(done) {
+    watch(paths.static.watchSrc.less, {delay: watchDelay}, buildLess);
+    watch(paths.static.watchSrc.sass, {delay: watchDelay}, buildSass);
+    watch(paths.static.watchSrc.css, {delay: watchDelay}, buildCss);
+    watch(paths.static.watchSrc.scripts, {delay: watchDelay}, buildScripts);
+    watch(paths.static.watchSrc.images, {delay: watchDelay}, buildImages);
+    watch(paths.static.watchSrc.files, {delay: watchDelay}, buildFiles);
+    watch(paths.static.watchSrc.html, {delay: watchDelay}, buildStaticHtml);
+    watch(paths.template.watchSrc.html, {delay: watchDelay}, buildTemplateHtml);
+    watch(paths.template.watchSrc.file, {delay: watchDelay}, buildTemplateFile);
+    console.log(`Watching for changes (output: ${outputDir}) ...`);
+    done();
 }
 
-function watchTemplate() {
-    watch(paths.template.watchSrc.html, buildTemplateHtml);
-    watch(paths.template.watchSrc.file, buildTemplateFile);
-}
+// 默认任务：按是否 --prod 决定输出到 dist 或 dev
+exports.default = buildAll;
 
-// 默认任务
-exports.default = series(
-    cleanStatic,
-    parallel(buildLess, buildSass, buildCss, buildScripts, buildImages, buildFiles, buildStaticHtml),
-    parallel(buildTemplateHtml, buildTemplateFile)
-);
+// 显式构建任务（等价于 default，便于 npm run build / gulp prod 调用）
+exports.build = buildAll;
+exports.prod = buildAll;
 
-// 开发环境任务
-exports.dev = series(
-    cleanStatic, cleanTemplate,
-    parallel(buildLess, buildSass, buildCss, buildScripts, buildImages, buildFiles, buildStaticHtml),
-    parallel(buildTemplateHtml, buildTemplateFile),
-    () => {
-        console.log('Starting watchers...');
-        watchStatic();
-        watchTemplate(); // 确保调用这个函数
-        return Promise.resolve(); // 返回一个已解决的Promise，以确保Gulp知道这是一个异步任务
-    }
-);
+// 开发：全量构建到 dev 后进入监听
+exports.dev = series(buildAll, startWatchers);
 
-// 生产环境任务
-exports.prod = series(
-    cleanStatic, cleanTemplate,
-    parallel(buildLess, buildSass, buildCss, buildScripts, buildImages, buildFiles, buildStaticHtml),
-    parallel(buildTemplateHtml, buildTemplateFile)
-);
+// 只构建静态资源 / 只构建模板
+exports.static = series(cleanStatic, buildStatic);
+exports.template = series(cleanTemplate, buildView);
 
-// 只构建静态资源任务
-exports.static = series(
-    cleanStatic,
-    parallel(buildLess, buildSass, buildCss, buildScripts, buildImages, buildFiles, buildStaticHtml)
-);
+// 只启动监听（不先构建）
+exports.watch = startWatchers;
 
-// 只构建模板任务
-exports.template = series(
-    cleanTemplate,
-    parallel(buildTemplateHtml, buildTemplateFile)
-);
+// 清理
+exports.clean = clean;
