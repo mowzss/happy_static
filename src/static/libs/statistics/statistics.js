@@ -1,86 +1,119 @@
+/**
+ * 统计服务初始化（UMD）
+ * 用法：new AutoInitService(window.XZ.statistics).init();
+ *
+ * 配置项：
+ *   baiduTongji / ToutiaoPush / w51Tongji / lingQue / clarity : 各平台的 key
+ *   baiduPush        : 是否启用百度普通收录推送，默认 true
+ *   pushDetailOnly   : 是否只在内容详情页推送（头条/百度），默认 true
+ *
+ * 页面类型判断基于 URL：/{module}/{数字id}.html 视为详情页。
+ */
 (function (root, factory) {
     if (typeof define === 'function' && define.amd) {
-        define([], factory);
+        define([], function () {
+            return factory(root);
+        });
     } else if (typeof module === 'object' && module.exports) {
-        module.exports = factory();
+        module.exports = factory(root);
     } else {
-        root.AutoInitService = factory();
+        root.AutoInitService = factory(root);
     }
-}(this, function () {
-    /**
-     * 统计服务初始化类
-     * @param config 统计服务配置
-     * @constructor
-     */
+}(typeof self !== 'undefined' ? self : this, function (root) {
+    'use strict';
+
+    var DETAIL_PATH = /\/(?:article|astro|calendar|chaxun|jiemeng|lingqian|mingzi|miyu|poetry|shengri|shengxiao|tools|words|xhy)\/\d+\.html(?:[?#].*)?$/;
+    var inserted = {};
+
+    function insertScript(src, id) {
+        var token = id || src;
+        if (inserted[token] || (id && document.getElementById(id))) {
+            return false;
+        }
+        inserted[token] = true;
+
+        var el = document.createElement('script');
+        el.src = src;
+        if (id) {
+            el.id = id;
+        }
+        var first = document.getElementsByTagName('script')[0];
+        (first && first.parentNode ? first.parentNode : document.head).insertBefore(el, first);
+        return true;
+    }
+
+    function whenReady(fn) {
+        if (document.readyState === 'complete' || document.readyState === 'interactive') {
+            fn();
+        } else {
+            root.addEventListener('load', fn, {once: true});
+        }
+    }
+
+    function isDetailPage() {
+        return DETAIL_PATH.test(root.location ? root.location.pathname : '');
+    }
+
     function AutoInitService(config) {
-        const services = {
-            lingQue: (key) => {
-                if (!key) return;
-                let scriptSrc = "https://sdk.51.la/perf/js-sdk-perf.min.js";
-                insertScript(scriptSrc, 'lingQueMonitor');
-
-                // 监听脚本加载完成事件
-                window.addEventListener('load', () => {
-                    if (window['LingQue'] && window['LingQue']['Monitor']) {
-                        new window['LingQue']["Monitor"]().init({id: key, sendSuspicious: true});
-                    }
-                });
-            },
-            ToutiaoPush: (ttpushKey) => {
-                if (!ttpushKey) return;
-                let t_url = "https://lf1-cdn-tos.bytegoofy.com/goofy/ttzz/push.js?" + ttpushKey;
-                insertScript(t_url, 'ttzz');
-            },
-            baiduPush: () => {
-                const curProtocol = window.location.protocol.split(':')[0];
-                let bpSrc = curProtocol === 'https' ? 'https://zz.bdstatic.com/linksubmit/push.js' : 'http://push.zhanzhang.baidu.com/push.js';
-                insertScript(bpSrc);
-
-                // 可选：设置全局变量或监听加载完成事件（视需求而定）
-                window._hmt = window._hmt || [];
-            },
-            baiduTongji: (bdtjKey) => {
-                if (!bdtjKey) return;
-                insertScript('https://hm.baidu.com/hm.js?' + bdtjKey);
-            },
-            clarity: (clarityKey) => {
-                if (!clarityKey) return;
-                window["clarity"] = window["clarity"] || function () {
-                    (window["clarity"].q = window["clarity"].q || []).push(arguments)
-                };
-                insertScript("https://www.clarity.ms/tag/" + clarityKey);
-            },
-            w51Tongji: (w51tjKey) => {
-                if (!w51tjKey) return;
-                insertScript("https://sdk.51.la/js-sdk-pro.min.js", "LA_COLLECT");
-                window.LA = {ids: [{id: w51tjKey, ck: w51tjKey, autoTrack: true}]};
-            }
-        };
-        /**
-         *  动态插入脚本
-         * @param src
-         * @param id
-         */
-        const insertScript = (src, id = '') => {
-            let el = document.createElement("script");
-            el.src = src;
-            if (id.length > 0) {
-                el.id = id;
-            }
-            let s = document.getElementsByTagName("script")[0];
-            s.parentNode.insertBefore(el, s);
-        };
-        /**
-         * 初始化统计服务
-         */
-        this.init = () => {
-            for (let [serviceName, serviceFunc] of Object.entries(services)) {
-                // 如果服务不需要参数，或者配置中存在该服务的参数，则调用服务函数
-                if (serviceName !== 'baiduPush' && !config[serviceName]) continue; // 跳过未配置的服务（除了baiduPush）
-                serviceFunc(config[serviceName]);
-            }
-        };
+        this.config = config || {};
     }
+
+    AutoInitService.prototype.init = function () {
+        var c = this.config;
+        var detailOnly = c.pushDetailOnly !== false;
+        var pushAllowed = !detailOnly || isDetailPage();
+
+        // 百度普通收录：脚本按协议选择，且仅详情页推送
+        if (c.baiduPush !== false && pushAllowed) {
+            var protocol = root.location && root.location.protocol === 'https:' ? 'https' : 'http';
+            var bpSrc = protocol === 'https'
+                ? 'https://zz.bdstatic.com/linksubmit/push.js'
+                : 'http://push.zhanzhang.baidu.com/push.js';
+            insertScript(bpSrc, 'xz_baidu_push');
+            root._hmt = root._hmt || [];
+        }
+
+        // 头条搜索推送：仅详情页
+        if (c.ToutiaoPush && pushAllowed) {
+            insertScript('https://lf1-cdn-tos.bytegoofy.com/goofy/ttzz/push.js?' + c.ToutiaoPush, 'ttzz');
+        }
+
+        // 百度统计
+        if (c.baiduTongji) {
+            insertScript('https://hm.baidu.com/hm.js?' + c.baiduTongji, 'xz_baidu_tongji');
+        }
+
+        // 51.la 统计：先声明 LA 再插脚本，避免采集漏掉首次事件
+        if (c.w51Tongji) {
+            root.LA = {ids: [{id: c.w51Tongji, ck: c.w51Tongji, autoTrack: true}]};
+            insertScript('https://sdk.51.la/js-sdk-pro.min.js', 'LA_COLLECT');
+        }
+
+        // 51.la 性能监控：load 已触发时直接初始化
+        if (c.lingQue) {
+            insertScript('https://sdk.51.la/perf/js-sdk-perf.min.js', 'lingQueMonitor');
+            whenReady(function () {
+                var Monitor = root.LingQue && root.LingQue.Monitor;
+                if (Monitor && !root.__xzLingQueReady) {
+                    root.__xzLingQueReady = true;
+                    new Monitor().init({id: c.lingQue, sendSuspicious: true});
+                }
+            });
+        }
+
+        // Microsoft Clarity
+        if (c.clarity) {
+            root.clarity = root.clarity || function () {
+                (root.clarity.q = root.clarity.q || []).push(arguments);
+            };
+            insertScript('https://www.clarity.ms/tag/' + c.clarity, 'xz_clarity');
+        }
+
+        return this;
+    };
+
+    AutoInitService.isDetailPage = isDetailPage;
+    AutoInitService.version = '1.1.0';
 
     return AutoInitService;
 }));
