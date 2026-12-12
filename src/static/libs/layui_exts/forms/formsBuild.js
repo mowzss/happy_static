@@ -44,6 +44,8 @@ layui.define(['form', 'layer', 'jquery', 'layTable', 'layTabs', 'layModal'], fun
             that.tag($form)
             //xmSelect
             that.xmSelect($form)
+            // JSON 分组
+            that.json($form)
             // 级联选择
             that.cascade($form)
             //Cron
@@ -253,6 +255,54 @@ layui.define(['form', 'layer', 'jquery', 'layTable', 'layTabs', 'layModal'], fun
                 });
             });
         },
+        json: function (elem) {
+            elem.find('[data-json-group]').each(function () {
+                if (this.dataset.jsonBound === '1') {
+                    return;
+                }
+                this.dataset.jsonBound = '1';
+                const $group = $(this);
+                const $hidden = $group.find('[data-json-value]');
+                const items = $group.find('[data-json-key]');
+                if (!$hidden.length || !items.length) {
+                    return;
+                }
+
+                // 子字段变化时把整组序列化为 JSON 写入隐藏域
+                const sync = function () {
+                    const data = {};
+                    items.each(function () {
+                        const key = this.dataset.jsonKey;
+                        if (!key) {
+                            return;
+                        }
+                        if (this.dataset.jsonSwitch === '1') {
+                            data[key] = this.checked ? 1 : 0;
+                            return;
+                        }
+                        if (this.value !== '') {
+                            data[key] = this.value;
+                        }
+                    });
+                    const text = JSON.stringify(data);
+                    $hidden.val(text === '{}' ? '' : text);
+                };
+
+                items.on('input change', sync);
+                // layui 下拉/开关只触发对应事件，补一次同步
+                form.on('select(*)', function (data) {
+                    if ($group.find(data.elem).length) {
+                        sync();
+                    }
+                });
+                form.on('switch(*)', function (data) {
+                    if ($group.find(data.elem).length) {
+                        sync();
+                    }
+                });
+                sync();
+            });
+        },
         cascade: function (elem) {
             elem.find('[data-cascader]').each(function () {
                 const $field = $(this), name = this.dataset.name, elemId = '#' + $field.attr('id');
@@ -329,6 +379,10 @@ layui.define(['form', 'layer', 'jquery', 'layTable', 'layTabs', 'layModal'], fun
                 layui.use(['laydate'], function () {
                     let laydate = layui.laydate, options = {
                         elem: that, type: type,
+                        // 选择后触发一次 change，供表单联动与 JSON 分组同步使用
+                        done: function () {
+                            $(that).trigger('change');
+                        }
                     };
                     if (range) {
                         options.range = range;
