@@ -6,6 +6,8 @@ layui.define(['form', 'layer', 'jquery', 'layTable', 'layTabs', 'layModal'], fun
 
     // inputTag 实例，按字段名保存
     const tagInstances = {};
+    // 级联选择样式是否已加载
+    let cascadeCssLoaded = false;
 
 
     /**
@@ -42,6 +44,8 @@ layui.define(['form', 'layer', 'jquery', 'layTable', 'layTabs', 'layModal'], fun
             that.tag($form)
             //xmSelect
             that.xmSelect($form)
+            // 级联选择
+            that.cascade($form)
             //Cron
             that.cron($form)
             // 开关
@@ -246,6 +250,62 @@ layui.define(['form', 'layer', 'jquery', 'layTable', 'layTabs', 'layModal'], fun
                             }
                         });
                     }
+                });
+            });
+        },
+        cascade: function (elem) {
+            elem.find('[data-cascader]').each(function () {
+                const $field = $(this), name = this.dataset.name, elemId = '#' + $field.attr('id');
+                if (!name || !elemId) {
+                    return;
+                }
+
+                // 读取模板中的 JSON 数据，解析失败时降级
+                const readJson = function (selector, fallback) {
+                    const text = elem.find(selector).text();
+                    if (!text || !text.trim()) {
+                        return fallback;
+                    }
+                    try {
+                        return JSON.parse(text);
+                    } catch (e) {
+                        console.error('cascade JSON 解析失败: ' + selector, text, e.message);
+                        return fallback;
+                    }
+                };
+
+                const config = readJson('[cascader="' + name + '"]', {});
+                const data = readJson('[cascader-data="' + name + '"]', []);
+                if (!Array.isArray(data) || data.length === 0) {
+                    return;
+                }
+
+                // 扩展样式只加载一次（layui 会给模块加版本参数，扩展自身的 css 自动加载不生效）
+                if (!cascadeCssLoaded) {
+                    cascadeCssLoaded = true;
+                    layui.link(layui.cache.base + 'lay_cascader/cascader.css', null, 'layCascader');
+                }
+
+                layui.use(['layCascader'], function () {
+                    const instance = layui.layCascader({
+                        elem: elemId,
+                        props: config.props || {value: 'value', label: 'label', children: 'children'},
+                        options: data,
+                        value: $field.val() || null,
+                        placeholder: config.placeholder || '请选择',
+                        separator: config.separator || ' / ',
+                        showAllLevels: config.showAllLevels !== false,
+                        filterable: config.filterable !== false,
+                        clearable: config.clearable !== false,
+                        disabled: config.disabled === true,
+                    });
+                    instance.changeEvent(function (value) {
+                        $field.removeClass('layui-form-danger');
+                        // 级联变化同样要触发表单联动
+                        if (typeof formsBuild._applyTrigger === 'function') {
+                            formsBuild._applyTrigger(name, value);
+                        }
+                    });
                 });
             });
         },

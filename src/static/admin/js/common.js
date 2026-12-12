@@ -22,6 +22,7 @@ layui.config({
     uploadsState: "upload/uploads-state",
 
     cron: "cron/cron",
+    layCascader: "lay_cascader/cascader",
     xmSelect: "xm-select/xm-select",
     inputTag: "inputTag/inputTag",
     popup: "extends/popup",

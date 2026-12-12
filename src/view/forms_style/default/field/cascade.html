@@ -1,0 +1,13 @@
+{empty name="data"}
+<span class="layui-badge layui-bg-orange">级联数据未配置：{$table}</span>
+<input name="{$name}" type="hidden" value="{$value}">
+{else/}
+<input autocomplete="off" class="layui-input" data-cascader data-name="{$name}" id="input-{$name}"
+       name="{$name}" type="text" value="{$value}" {$disabled|raw} {$required|raw}>
+<div cascader="{$name}" style="display: none">{:json_encode($option,
+    JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)}
+</div>
+<div cascader-data="{$name}" style="display: none">{:json_encode($data,
+    JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE)}
+</div>
+{/empty}
