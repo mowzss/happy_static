@@ -1614,6 +1614,10 @@ layui.define(["jquery"], function (exports) {
                     first.expandPanel();
                 }
             } else {
+                // 回显匹配：统一按字符串比较，避免数据库 int 值与选项 string 值不等
+                var normalized = String(value);
+                var matched = null;
+                // 第一轮：优先匹配叶子节点（原始行为）
                 for (var i = 0; i < nodes.length; i++) {
                     var node = nodes[i];
                     if ((checkStrictly || node.leaf)) {
@@ -1623,18 +1627,30 @@ layui.define(["jquery"], function (exports) {
                             // every:全部命中为true
                             var path = node.path;
                             is = value.length === path.length && value.every(function (rowValue, index) {
-                                return path[index].value === rowValue;
+                                return String(path[index].value) === String(rowValue);
                             });
-                        } else if (node.value === value) {
+                        } else if (String(node.value) === normalized) {
                             is = true;
                         }
                         if (is) {
-                            this._setActiveValue(node.nodeId, node);
-                            // 展开节点
-                            node.expandPanel();
+                            matched = node;
                             break;
                         }
                     }
+                }
+                // 第二轮：叶子未命中时，允许匹配任意层级节点，兼容保存了中间级值的历史数据
+                if (!matched && !strictMode) {
+                    for (var j = 0; j < nodes.length; j++) {
+                        if (String(nodes[j].value) === normalized) {
+                            matched = nodes[j];
+                            break;
+                        }
+                    }
+                }
+                if (matched) {
+                    this._setActiveValue(matched.nodeId, matched);
+                    // 展开节点
+                    matched.expandPanel();
                 }
             }
         },
