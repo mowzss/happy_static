@@ -13,6 +13,7 @@ layui.config({
     layTabs: "admin/layTabs",
     layTable: "admin/layTable",
     fieldHandler: "admin/fieldHandler",
+    fieldOptions: "admin/fieldOptions",
     layMenu: "admin/layMenu",
     layModal: "extends/layModal",
     
@@ -48,7 +49,7 @@ layui.config({
     ueditor: "ueditor/ueditor",//配置
 
     uploads: `{/}${window.location.origin}/${APP_CONFIG.rootFile}/system/upload/index?`,
-}).use(['layer', 'jquery', 'popup', 'util', 'layModal'], function () {
+}).use(['layer', 'jquery', 'popup', 'util', 'layModal', 'fieldOptions'], function () {
     let layer = layui.layer,
         layModal = layui.layModal,
         $ = layui.jquery,
