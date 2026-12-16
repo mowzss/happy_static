@@ -1,0 +1,45 @@
+{* 用户中心移动端表单骨架：label 上行、控件全宽；字段模板回退 default，靠 uc-form 样式做移动适配；不接入后台提交逻辑 *}
+<form class="uc-form layui-form happy-admin-post-form" id="form{$lay_filter}" action="{$action}" method="{$method?:'post'}">
+    {volist name="fields" id="item"}
+    {switch name="item.type"}
+    {case hidden}
+    <div class="layui-hide" id="hidden-{$item.name}">
+        {$renderer->renderField($item)|raw}
+    </div>
+    {default /}
+    <div class="uc-form-item" id="item-{$item.name}">
+        <label class="uc-form-label" for="{$item.name}">
+            {$item.label??''}
+            {notempty name="$item.required"}
+            <span class="uc-form-required">*</span>
+            {/notempty}
+        </label>
+        <div class="uc-form-control" id="items-{$item.name}">
+            {$renderer->renderField($item)|raw}
+            {notempty name="$item.help"}
+            <div class="uc-form-help">{$item.help|raw}</div>
+            {/notempty}
+        </div>
+    </div>
+    {/switch}
+    {/volist}
+    <div class="uc-form-actions">
+        {$submit|raw}
+    </div>
+</form>
+<script>
+    layui.use('formsBuild', function () {
+        const formsBuild = layui.formsBuild;
+        const $ = layui.jquery;
+        const $form = $('#form{$lay_filter}');
+        // 仅初始化字段控件与联动，跳过 formsBuild.form() 的后台提交绑定，
+        // 提交交由用户中心页面自身的 ucPost 处理。
+        if (typeof formsBuild.checkboxSwitch === 'function') formsBuild.checkboxSwitch($form);
+        if (typeof formsBuild.uploads === 'function') formsBuild.uploads($form);
+        if (typeof formsBuild.inputDate === 'function') formsBuild.inputDate($form);
+        if (typeof formsBuild.color === 'function') formsBuild.color($form);
+        if (typeof formsBuild.triggers === 'function') {
+            formsBuild.triggers(JSON.parse('{$trigger|default=[]|raw|json_encode}'), $form);
+        }
+    });
+</script>
