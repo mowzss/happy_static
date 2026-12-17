@@ -3,10 +3,11 @@
     <form class="layui-form happy-admin-post-form" id="form{$lay_filter}" action="{$action}" method="{$method?:'post'}">
         {volist name="fields" id="item"}
         {switch name="item.type"}
-        {case hidden}
+        {case value="hidden"}
         <div class="layui-hide" id="hidden-{$item.name}">
             {$renderer->renderField($item)|raw}
         </div>
+        {/case}
         {default /}
         <div class="layui-form-item" id="item-{$item.name}">
             <label class="layui-form-label" for="{$item.name}">

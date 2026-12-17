@@ -1,11 +1,12 @@
-{* 用户中心移动端表单骨架：label 上行、控件全宽；字段模板回退 default，靠 uc-form 样式做移动适配；不接入后台提交逻辑 *}
+{// 用户中心移动端表单骨架：label 上行、控件全宽；字段模板回退 default，靠 uc-form 样式做移动适配；不接入后台提交逻辑 *}
 <form class="uc-form layui-form happy-admin-post-form" id="form{$lay_filter}" action="{$action}" method="{$method?:'post'}">
     {volist name="fields" id="item"}
     {switch name="item.type"}
-    {case hidden}
+    {case value="hidden"}
     <div class="layui-hide" id="hidden-{$item.name}">
         {$renderer->renderField($item)|raw}
     </div>
+    {/case}
     {default /}
     <div class="uc-form-item" id="item-{$item.name}">
         <label class="uc-form-label" for="{$item.name}">
