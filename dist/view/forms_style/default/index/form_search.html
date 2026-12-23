@@ -17,11 +17,20 @@
         const $form = $(formElem)
         formsBuild.inputDate($form);
         form.render();
-        // 提交事件
+        // 提交事件：合并表格基础 where（如模型 Tab 的 mid），避免搜索时丢失固定条件
         form.on('submit({$lay_filter})', function (data) {
             let field = data.field;
+            let baseWhere = {};
+            let configElem = document.getElementById('happy-table-config');
+            if (configElem) {
+                try {
+                    baseWhere = JSON.parse(configElem.textContent).where || {};
+                } catch (e) {
+                    baseWhere = {};
+                }
+            }
             layTable.reload($(data.form).data('tableId'), {
-                where: field
+                where: Object.assign({}, baseWhere, field)
             })
             return false; // 阻止默认 form 跳转
         })
